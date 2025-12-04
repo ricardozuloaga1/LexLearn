@@ -12,29 +12,6 @@ import json
 attempts_bp = Blueprint('attempts', __name__)
 
 
-@attempts_bp.route('/modules/<module_id>/attempts', methods=['POST'])
-@jwt_required()
-def start_attempt(module_id):
-    """Start a new quiz attempt"""
-    user_id = get_jwt_identity()
-    module = Module.query.get_or_404(module_id)
-    
-    # Create new attempt
-    attempt = Attempt(
-        user_id=user_id,
-        module_id=module_id
-    )
-    
-    db.session.add(attempt)
-    db.session.commit()
-    
-    return jsonify({
-        'id': attempt.id,
-        'module_id': attempt.module_id,
-        'started_at': attempt.started_at.isoformat()
-    }), 201
-
-
 @attempts_bp.route('/<attempt_id>/submit', methods=['POST'])
 @jwt_required()
 def submit_attempt(attempt_id):
@@ -191,29 +168,5 @@ def get_attempt(attempt_id):
         'completed_at': attempt.completed_at.isoformat() if attempt.completed_at else None,
         'score_percentage': attempt.score_percentage,
         'answers': results
-    }), 200
-
-
-@attempts_bp.route('/modules/<module_id>/attempts/latest', methods=['GET'])
-@jwt_required()
-def get_latest_attempt(module_id):
-    """Get the latest attempt for a module"""
-    user_id = get_jwt_identity()
-    module = Module.query.get_or_404(module_id)
-    
-    attempt = Attempt.query.filter_by(
-        user_id=user_id,
-        module_id=module_id
-    ).order_by(Attempt.started_at.desc()).first()
-    
-    if not attempt:
-        return jsonify({'error': 'No attempts found'}), 404
-    
-    return jsonify({
-        'id': attempt.id,
-        'module_id': attempt.module_id,
-        'started_at': attempt.started_at.isoformat(),
-        'completed_at': attempt.completed_at.isoformat() if attempt.completed_at else None,
-        'score_percentage': attempt.score_percentage
     }), 200
 

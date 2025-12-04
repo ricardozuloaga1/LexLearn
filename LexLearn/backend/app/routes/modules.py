@@ -32,7 +32,8 @@ def list_modules():
         if attempts:
             last_attempt = attempts[0]
             last_attempt_date = last_attempt.started_at.isoformat()
-            best_score = max(a.score_percentage for a in attempts if a.score_percentage is not None)
+            scores = [a.score_percentage for a in attempts if a.score_percentage is not None]
+            best_score = max(scores) if scores else None
             
             if best_score and best_score >= 0.8:
                 status = 'completed'
@@ -100,4 +101,53 @@ def get_module_questions(module_id):
         result.append(question_data)
     
     return jsonify(result), 200
+
+
+@modules_bp.route('/<module_id>/attempts', methods=['POST'])
+@jwt_required()
+def start_attempt(module_id):
+    """Start a new quiz attempt"""
+    from app.models import Attempt
+    user_id = get_jwt_identity()
+    module = Module.query.get_or_404(module_id)
+    
+    # Create new attempt
+    attempt = Attempt(
+        user_id=user_id,
+        module_id=module_id
+    )
+    
+    db.session.add(attempt)
+    db.session.commit()
+    
+    return jsonify({
+        'id': attempt.id,
+        'module_id': attempt.module_id,
+        'started_at': attempt.started_at.isoformat()
+    }), 201
+
+
+@modules_bp.route('/<module_id>/attempts/latest', methods=['GET'])
+@jwt_required()
+def get_latest_attempt(module_id):
+    """Get the latest attempt for a module"""
+    from app.models import Attempt
+    user_id = get_jwt_identity()
+    module = Module.query.get_or_404(module_id)
+    
+    attempt = Attempt.query.filter_by(
+        user_id=user_id,
+        module_id=module_id
+    ).order_by(Attempt.started_at.desc()).first()
+    
+    if not attempt:
+        return jsonify({'error': 'No attempts found'}), 404
+    
+    return jsonify({
+        'id': attempt.id,
+        'module_id': attempt.module_id,
+        'started_at': attempt.started_at.isoformat(),
+        'completed_at': attempt.completed_at.isoformat() if attempt.completed_at else None,
+        'score_percentage': attempt.score_percentage
+    }), 200
 
